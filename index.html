@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>202020 Party</title>
+<style>
+:root{--bg:#14110f;--card:#211c18;--line:#3a322b;--tx:#f4ece4;--mut:#a99d92;--acc:#ff9f1c;--ok:#34c759;--bad:#ff453a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:720px;margin:0 auto;padding:14px 16px 40px}
+h1{font-size:1.5rem;margin:.2em 0}
+.sub{color:var(--mut);margin:.2em 0 1em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{font-size:.8rem;padding:3px 10px;border-radius:99px;background:#2e2822;color:var(--mut)}
+.pill.ok{background:#16351f;color:var(--ok)}.pill.bad{background:#3b1a17;color:var(--bad)}
+button,.btn{font:inherit;background:#2e2822;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button:active{transform:scale(.98)}
+button.main,.btn.main{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:700}
+button.ok{background:#1d4d2b;border-color:#2a7a42}button.bad{background:#5a211c;border-color:#8a3029}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{font:inherit;color:var(--tx);background:#17130f;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+textarea{min-height:200px;font-size:.9rem;line-height:1.4}
+input.sm{width:84px}
+.lbl{color:var(--mut);font-size:.8rem}
+.code{font-size:2.6rem;font-weight:800;letter-spacing:.18em;color:var(--acc)}
+.join{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin:14px 0 4px}.tabs button{flex:1;padding:9px 6px}.tabs button.on{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:700}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:16px;font-size:1.1rem}
+.opt.pick{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.opt.right{background:#1d4d2b;border-color:var(--ok)}.opt.wrong{background:#5a211c;border-color:var(--bad)}
+.q{font-size:1.35rem;font-weight:700;margin:6px 0 10px;line-height:1.3}
+.meter{height:10px;background:#2e2822;border-radius:99px;overflow:hidden;margin:8px 0}.meter>i{display:block;height:100%;width:100%;background:var(--acc);transition:width .2s linear}
+.lb{width:100%;border-collapse:collapse}.lb td{padding:6px 4px;border-bottom:1px solid var(--line)}.lb td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.lb .me td{color:var(--acc);font-weight:700}.dim{color:var(--mut)}.gain{color:var(--ok);font-size:.85rem}
+.big{font-size:2rem;font-weight:800;text-align:center;margin:18px 0}
+.buz{width:100%;height:46vh;min-height:220px;font-size:2.2rem;font-weight:900;border-radius:24px;background:#c0392b;border:0;color:#fff}
+.buz:disabled{background:#3a322b;color:var(--mut)}
+.msg{text-align:center;color:var(--mut);padding:40px 0}
+.scr{padding:3vh 4vw;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+.scr .q{font-size:clamp(1.8rem,4.4vw,4rem)}
+.scr .opt{font-size:clamp(1.3rem,3vw,2.6rem);pointer-events:none}
+.scr .lb td{font-size:clamp(1.2rem,2.6vw,2.2rem);padding:.4vh 6px}
+.scr .code{font-size:clamp(3rem,10vw,9rem)}
+.names{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.names span{background:#2e2822;border-radius:99px;padding:6px 14px;font-size:clamp(1rem,2vw,1.8rem)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>JavaScript шаардлагатай.</noscript>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+"use strict";
+/* ====================================================================
+   202020 Party — нэг HTML файл, сервергүй.
+   Host-ын хөтөч = тоглоомын сервер. Тоглогч бүр WebRTC-ээр host руу холбогдоно (PeerJS).
+   Нууц (зөв хариулт) зөвхөн host-ын хөтөч дээр, "харуулах" хүртэл тоглогчид очдоггүй.
+   ==================================================================== */
+const PREFIX = "p202020-";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+};
+const params = new URLSearchParams(location.search);
+const roomParam = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const isScreen = params.has("screen");
+const app = $("#app");
+async function keepAwake() { try { if (navigator.wakeLock) { await navigator.wakeLock.request("screen"); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); }); } } catch { /* ignore */ } }
+
+const DEF_QS = `Монгол улсын нийслэл аль хот вэ? | Дархан | Улаанбаатар | Эрдэнэт | Чойбалсан | 2
+2 + 2 × 2 хэд вэ? | 6 | 8 | 4 | 10 | 1
+Нарны аймгийн хамгийн том гараг аль вэ? | Санчир | Тэнгэр ван | Бархасбадь | Ангараг | 3
+Нэг цагт хэдэн минут байдаг вэ? | 30 | 60 | 90 | 100 | 2`;
+/* Асуултын формат: Асуулт | хариулт1 | хариулт2 | ... | зөв хариултын дугаар (1-ээс эхэлнэ) */
+function parseQs(text) {
+  const out = [];
+  for (const line of String(text).split(/\r?\n/)) {
+    const p = line.split("|").map((x) => x.trim());
+    if (p.length < 4) continue;
+    const ok = parseInt(p[p.length - 1], 10) - 1;
+    const opts = p.slice(1, -1).filter((x) => x !== "");
+    if (!p[0] || opts.length < 2 || opts.length > 8 || !(ok >= 0 && ok < opts.length)) continue;
+    out.push({ text: p[0], opts, ok });
+  }
+  return out;
+}
+function genCode() { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const b = new Uint8Array(5); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join(""); }
+
+/* ===================================================== ЭХНИЙ ХУУДАС */
+function landing() {
+  const saved = store.get("host", null);
+  app.innerHTML = `<div class="wrap"><h1>202020 Party</h1><p class="sub">Онлайн тоглоом: тоглогчид утсаараа орж хоорондоо өрсөлдөнө.</p>
+  <div class="card"><b>Тоглогч</b><p class="sub">Host-оос авсан 5 үсэгтэй кодоо бичнэ үү.</p>
+  <div class="row"><input id="rc" maxlength="5" placeholder="Жишээ: K7M2Q" autocapitalize="characters" autocomplete="off"><button class="main" id="go">Орох</button></div></div>
+  <div class="card"><b>Host</b><p class="sub">Тоглоомыг удирдах хүн (энэ төхөөрөмж тоглоомын сервер болно).</p>
+  <button class="main" id="host">${saved ? "Үргэлжлүүлэх (код " + esc(saved.code) + ")" : "Шинэ өрөө нээх"}</button>
+  ${saved ? '<button id="fresh" style="margin-left:8px">Шинээр эхлэх</button>' : ""}</div></div>`;
+  $("#go").onclick = () => { const c = $("#rc").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (c.length >= 4) location.search = "?r=" + c; };
+  $("#rc").onkeydown = (e) => { if (e.key === "Enter") $("#go").click(); };
+  $("#host").onclick = () => { location.search = "?host=1"; };
+  const f = $("#fresh"); if (f) f.onclick = () => { if (confirm("Хуучин өрөө, тоглогчид, оноо устна. Үргэлжлүүлэх үү?")) { localStorage.removeItem("host"); location.search = "?host=1"; } };
+}
+
+/* ===================================================== HOST */
+function hostApp() {
+  keepAwake();
+  const H = Object.assign({ code: genCode(), players: {}, qsText: DEF_QS, qi: -1, dur: 20, right: 100, wrong: -50 }, store.get("host", {}) || {});
+  const conns = {}; const screens = new Set();
+  let qs = parseQs(H.qsText), phase = "lobby", answers = {}, deltas = {}, endsAt = 0, revTimer = null, peer = null;
+  let buzz = { open: false, winner: null, failed: [] };
+  const save = () => store.set("host", { code: H.code, players: H.players, qsText: H.qsText, qi: H.qi, dur: H.dur, right: H.right, wrong: H.wrong });
+  save();
+  const base = location.origin + location.pathname;
+  const link = base + "?r=" + H.code, slink = link + "&screen=1";
+
+  app.innerHTML = `<div class="wrap">
+  <div class="bar"><b>202020 · HOST</b><span id="st" class="pill">…</span></div>
+  <div class="card join"><div><div class="lbl">Өрөөний код</div><div class="code">${H.code}</div></div><div id="qr"></div></div>
+  <div class="row"><input id="lnk" readonly value="${esc(link)}"><button id="cp">Хуулах</button></div>
+  <div class="row"><a class="btn" id="scr" target="_blank" rel="noopener" href="${esc(slink)}">📺 Том дэлгэц нээх</a><span class="dim" style="font-size:.85rem">(зурагтад гаргах)</span></div>
+  <div class="tabs"><button data-t="play" class="on">Тоглоом</button><button data-t="ppl">Тоглогчид</button><button data-t="set">Тохиргоо</button></div>
+
+  <section id="t-play">
+    <div class="card"><div id="ph" class="lbl"></div><div id="cur"></div>
+      <div class="row"><button class="main" id="nq">Дараагийн асуулт ▶</button><button id="rv">Хариу харуулах</button><button id="lb">Дүн</button></div></div>
+    <div class="card"><b>Buzzer</b>
+      <div id="bz" class="lbl" style="margin:6px 0"></div>
+      <div class="row"><button class="main" id="bo">Buzzer нээх</button><button class="ok" id="by">✔ Зөв</button><button class="bad" id="bn">✘ Буруу</button><button id="bx">Хаах</button></div></div>
+    <div class="card"><b>Дүн</b><table class="lb" id="lbt"></table></div>
+  </section>
+
+  <section id="t-ppl" hidden><div class="card"><div class="lbl" id="pc"></div><table class="lb" id="pl"></table></div></section>
+
+  <section id="t-set" hidden>
+    <div class="card"><b>Асуултууд</b><p class="sub">Мөр бүр: <code>Асуулт | хариулт1 | хариулт2 | … | зөв хариултын дугаар</code></p>
+      <textarea id="qt" spellcheck="false"></textarea>
+      <div class="row"><button class="main" id="qsave">Хадгалах</button><span id="qinfo" class="dim"></span></div></div>
+    <div class="card"><b>Оноо, хугацаа</b>
+      <div class="row"><label>Асуултын хугацаа (сек) <input class="sm" id="dur" type="number" min="5" max="120"></label></div>
+      <div class="row"><label>Зөв (оноо) <input class="sm" id="right" type="number"></label><label>Буруу buzzer (оноо) <input class="sm" id="wrong" type="number"></label></div>
+      <div class="row"><button id="psave">Хадгалах</button></div></div>
+    <div class="card"><b>Шинэчлэх</b><div class="row"><button class="bad" id="rs">Бүх оноог 0 болгох</button><button class="bad" id="rp">Бүх тоглогчийг хасах</button></div></div>
+  </section></div>`;
+  $("#qt").value = H.qsText; $("#dur").value = H.dur; $("#right").value = H.right; $("#wrong").value = H.wrong;
+  try { new QRCode($("#qr"), { text: link, width: 132, height: 132, correctLevel: QRCode.CorrectLevel.M }); } catch { /* ignore */ }
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+    for (const t of ["play", "ppl", "set"]) $("#t-" + t).hidden = t !== b.dataset.t;
+  });
+  $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(link); $("#cp").textContent = "Хуулсан ✓"; } catch { $("#lnk").select(); } };
+
+  function setSt(s) {
+    const el = $("#st"); if (!el) return;
+    const m = { ok: ["Онлайн ✓", "ok"], lost: ["Холбоо тасарлаа… дахин холбож байна", "bad"], taken: ["Өмнөх холболт чөлөөлөгдөхийг хүлээж байна…", ""], wait: ["Холбогдож байна…", ""] }[s] || ["…", ""];
+    el.textContent = m[0]; el.className = "pill " + m[1];
+  }
+  setSt("wait");
+
+  function pub() {
+    const q = qs[H.qi];
+    const list = Object.entries(H.players).map(([id, p]) => ({ id, n: p.name, s: p.score, d: deltas[id] || 0, on: !!conns[id], a: phase === "q" ? id in answers : undefined, c: phase === "rev" ? (answers[id] ? answers[id].i : -1) : undefined })).sort((a, b) => b.s - a.s);
+    const showQ = (phase === "q" || phase === "rev") && q;
+    return { t: "s", code: H.code, phase, list,
+      q: showQ ? { i: H.qi, n: qs.length, text: q.text, opts: q.opts, dur: H.dur, ms: phase === "q" ? Math.max(0, endsAt - Date.now()) : 0 } : null,
+      ans: phase === "rev" && q ? q.ok : null,
+      buzz: { open: buzz.open, w: buzz.winner, f: buzz.failed } };
+  }
+  function broadcast() {
+    const m = pub();
+    for (const c of [...Object.values(conns), ...screens]) { try { if (c.open) c.send(m); } catch { /* ignore */ } }
+  }
+  const lbHtml = (list, n = 100) => list.slice(0, n).map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.n)}${p.on ? "" : ' <span class="dim">(offline)</span>'}</td><td>${p.s}${p.d ? ` <span class="gain">${p.d > 0 ? "+" : ""}${p.d}</span>` : ""}</td></tr>`).join("");
+
+  function renderHost() {
+    const m = pub();
+    const names = { lobby: "Лобби", q: "Асуулт нээлттэй", rev: "Хариу харуулсан", buzz: "Buzzer", board: "Дүн" };
+    $("#ph").textContent = names[phase] + (H.qi >= 0 ? ` · асуулт ${Math.min(H.qi + 1, qs.length)}/${qs.length}` : ` · ${qs.length} асуулт бэлэн`);
+    const q = qs[H.qi];
+    $("#cur").innerHTML = (phase === "q" || phase === "rev") && q
+      ? `<div class="q">${esc(q.text)}</div>` + q.opts.map((o, i) => `<div class="opt ${phase === "rev" && i === q.ok ? "right" : ""}" style="pointer-events:none">${i + 1}. ${esc(o)}${phase === "q" && i === q.ok ? " ✓" : ""} <span class="dim">${phase === "rev" ? "· " + m.list.filter((p) => p.c === i).length + " хүн" : ""}</span></div>`).join("") + `<div class="dim">Хариулсан: ${Object.keys(answers).length} / ${Object.keys(conns).length} (онлайн)${phase === "q" ? " · <span id='hl'></span>" : ""}</div>`
+      : "";
+    $("#nq").textContent = H.qi + 1 >= qs.length && H.qi >= 0 ? "Дүн харуулах ▶" : H.qi < 0 ? "Эхний асуулт ▶" : "Дараагийн асуулт ▶";
+    $("#nq").disabled = !qs.length; $("#rv").disabled = phase !== "q";
+    $("#bz").textContent = phase !== "buzz" ? "Хаалттай" : buzz.winner ? "Түрүүлсэн: " + (H.players[buzz.winner] ? H.players[buzz.winner].name : "?") : buzz.open ? "Нээлттэй — хүлээж байна…" : "Хаалттай";
+    $("#by").disabled = !(phase === "buzz" && buzz.winner); $("#bn").disabled = !(phase === "buzz" && buzz.winner); $("#bx").disabled = phase !== "buzz";
+    $("#lbt").innerHTML = lbHtml(m.list) || '<tr><td class="dim">Тоглогч алга</td></tr>';
+    const on = Object.keys(conns).length;
+    $("#pc").textContent = `${Object.keys(H.players).length} тоглогч · ${on} онлайн`;
+    $("#pl").innerHTML = m.list.map((p) => `<tr><td>${esc(p.n)}${p.on ? "" : ' <span class="dim">(offline)</span>'}</td><td>${p.s}</td><td style="text-align:right;white-space:nowrap"><button data-a="${esc(p.id)}" data-d="-10">−10</button> <button data-a="${esc(p.id)}" data-d="10">+10</button> <button data-a="${esc(p.id)}" data-d="50">+50</button> <button class="bad" data-x="${esc(p.id)}">✕</button></td></tr>`).join("") || '<tr><td class="dim">Тоглогч алга</td></tr>';
+  }
+  $("#pl").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.a) { const p = H.players[b.dataset.a]; if (p) { p.score += parseInt(b.dataset.d, 10); } }
+    if (b.dataset.x && confirm("Энэ тоглогчийг хасах уу?")) { try { conns[b.dataset.x] && conns[b.dataset.x].close(); } catch { /* ignore */ } delete conns[b.dataset.x]; delete H.players[b.dataset.x]; }
+    save(); broadcast(); renderHost();
+  };
+  setInterval(() => { const el = $("#hl"); if (el && phase === "q") el.textContent = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) + " сек"; }, 250);
+
+  function nextQ() {
+    clearTimeout(revTimer);
+    if (!qs.length) return;
+    if (H.qi + 1 >= qs.length) { phase = "board"; buzz = { open: false, winner: null, failed: [] }; save(); broadcast(); renderHost(); return; }
+    H.qi++; answers = {}; deltas = {}; phase = "q"; buzz = { open: false, winner: null, failed: [] };
+    endsAt = Date.now() + H.dur * 1000; revTimer = setTimeout(reveal, H.dur * 1000 + 150);
+    save(); broadcast(); renderHost();
+  }
+  function reveal() {
+    if (phase !== "q") return; clearTimeout(revTimer);
+    const q = qs[H.qi]; deltas = {}; const startAt = endsAt - H.dur * 1000;
+    for (const [id, a] of Object.entries(answers)) {
+      if (a.i === q.ok && H.players[id]) { const frac = Math.max(0, 1 - (a.at - startAt) / (H.dur * 1000)); const d = Math.round(H.right * (0.5 + 0.5 * frac)); deltas[id] = d; H.players[id].score += d; }
+    }
+    phase = "rev"; endsAt = 0; save(); broadcast(); renderHost();
+  }
+  $("#nq").onclick = nextQ; $("#rv").onclick = reveal;
+  $("#lb").onclick = () => { clearTimeout(revTimer); phase = "board"; save(); broadcast(); renderHost(); };
+  $("#bo").onclick = () => { clearTimeout(revTimer); phase = "buzz"; deltas = {}; buzz = { open: true, winner: null, failed: [] }; broadcast(); renderHost(); };
+  $("#by").onclick = () => { const id = buzz.winner; if (!id || !H.players[id]) return; H.players[id].score += H.right; deltas = { [id]: H.right }; buzz = { open: false, winner: id, failed: [], done: true }; save(); broadcast(); renderHost(); };
+  $("#bn").onclick = () => { const id = buzz.winner; if (!id || !H.players[id]) return; H.players[id].score += H.wrong; deltas = { [id]: H.wrong }; buzz = { open: true, winner: null, failed: [...buzz.failed, id] }; save(); broadcast(); renderHost(); };
+  $("#bx").onclick = () => { phase = "lobby"; buzz = { open: false, winner: null, failed: [] }; deltas = {}; broadcast(); renderHost(); };
+  $("#qsave").onclick = () => { const t = $("#qt").value; const n = parseQs(t).length; H.qsText = t; qs = parseQs(t); H.qi = -1; phase = "lobby"; clearTimeout(revTimer); save(); $("#qinfo").textContent = `✓ ${n} асуулт хадгалагдлаа (мөр буруу бол алгасна)`; broadcast(); renderHost(); };
+  $("#psave").onclick = () => { H.dur = Math.min(120, Math.max(5, parseInt($("#dur").value, 10) || 20)); H.right = parseInt($("#right").value, 10) || 100; H.wrong = parseInt($("#wrong").value, 10) || 0; save(); };
+  $("#rs").onclick = () => { if (confirm("Бүх оноо 0 болно. Үргэлжлүүлэх үү?")) { for (const p of Object.values(H.players)) p.score = 0; deltas = {}; save(); broadcast(); renderHost(); } };
+  $("#rp").onclick = () => { if (confirm("Бүх тоглогч хасагдана. Үргэлжлүүлэх үү?")) { for (const c of Object.values(conns)) { try { c.close(); } catch { /* ignore */ } } for (const k of Object.keys(conns)) delete conns[k]; H.players = {}; save(); broadcast(); renderHost(); } };
+
+  function onConn(c) {
+    let pid = null, isScreenConn = false;
+    c.on("data", (m) => {
+      if (!m || typeof m !== "object") return;
+      if (m.t === "join") {
+        if (m.screen) { isScreenConn = true; screens.add(c); try { c.send(pub()); } catch { /* ignore */ } return; }
+        const id = String(m.pid || "").slice(0, 32).replace(/[^\w-]/g, ""); const name = String(m.name || "").trim().slice(0, 24);
+        if (!id || !name) return;
+        if (!H.players[id] && Object.keys(H.players).length >= 60) { try { c.send({ t: "full" }); } catch { /* ignore */ } return; }
+        pid = id; if (!H.players[id]) H.players[id] = { name, score: 0 }; else H.players[id].name = name;
+        if (conns[id] && conns[id] !== c) { try { conns[id].close(); } catch { /* ignore */ } }
+        conns[id] = c; save(); broadcast(); renderHost(); return;
+      }
+      if (!pid || !H.players[pid]) return;
+      if (m.t === "ans" && phase === "q" && !(pid in answers) && Number.isInteger(m.i) && qs[H.qi] && m.i >= 0 && m.i < qs[H.qi].opts.length && Date.now() <= endsAt + 400) {
+        answers[pid] = { i: m.i, at: Date.now() }; broadcast(); renderHost();
+        if (Object.keys(conns).every((k) => k in answers)) setTimeout(reveal, 800);
+      } else if (m.t === "buz" && phase === "buzz" && buzz.open && !buzz.failed.includes(pid)) {
+        buzz.open = false; buzz.winner = pid; broadcast(); renderHost();
+      }
+    });
+    c.on("close", () => { if (isScreenConn) screens.delete(c); if (pid && conns[pid] === c) { delete conns[pid]; broadcast(); renderHost(); } });
+    c.on("error", () => {});
+  }
+  function mkPeer() {
+    peer = new Peer(PREFIX + H.code);
+    peer.on("open", () => setSt("ok"));
+    peer.on("connection", onConn);
+    peer.on("disconnected", () => { setSt("lost"); try { peer.reconnect(); } catch { /* ignore */ } });
+    peer.on("close", () => { setTimeout(mkPeer, 2500); });
+    peer.on("error", (e) => { if (e.type === "unavailable-id") setSt("taken"); else if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) setSt("lost"); });
+  }
+  mkPeer(); renderHost();
+  addEventListener("beforeunload", (e) => { if (Object.keys(conns).length) { e.preventDefault(); e.returnValue = ""; } });
+}
+
+/* ===================================================== ТОГЛОГЧ / ДЭЛГЭЦ */
+function guestApp(room, screen) {
+  if (screen) keepAwake();
+  const key = "pl-" + room;
+  let me = store.get(key, null) || {};
+  if (!me.pid) { me.pid = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()).replace(/[^\w-]/g, "").slice(0, 24); store.set(key, me); }
+  let S = null, conn = null, peer = null, status = "connecting", picked = null, lastQ = -1, recvAt = 0, rt = null, sig = "";
+
+  if (!screen && !me.name) {
+    app.innerHTML = `<div class="wrap"><h1>Өрөө ${esc(room)}</h1><p class="sub">Нэрээ бичнэ үү (бусад хүмүүст харагдана).</p>
+    <div class="row"><input id="nm" maxlength="24" placeholder="Таны нэр" autocomplete="off"><button class="main" id="ok">Орох</button></div></div>`;
+    const go = () => { const v = $("#nm").value.trim(); if (!v) return; me.name = v; store.set(key, me); start(); };
+    $("#ok").onclick = go; $("#nm").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    return;
+  }
+  start();
+
+  function start() {
+    app.innerHTML = screen ? '<div id="main" class="scr"></div>' : `<div class="wrap"><div class="bar"><b>${esc(me.name)}</b><span id="st" class="pill">…</span></div><div id="main"></div><div class="card" id="top"></div></div>`;
+    makePeer(); setInterval(tick, 200); paint(true);
+  }
+  function makePeer() {
+    peer = new Peer();
+    peer.on("open", connect);
+    peer.on("disconnected", () => { try { peer.reconnect(); } catch { /* ignore */ } });
+    peer.on("close", () => { status = "lost"; paint(); setTimeout(makePeer, 2000); });
+    peer.on("error", (e) => { if (e.type === "peer-unavailable") { status = "noroom"; paint(); retry(3000); } });
+  }
+  function retry(ms) { clearTimeout(rt); rt = setTimeout(connect, ms); }
+  function connect() {
+    if (!peer || peer.destroyed || !peer.open) return;
+    try { conn && conn.close(); } catch { /* ignore */ }
+    status = "connecting"; paint();
+    const c = peer.connect(PREFIX + room, { reliable: true }); conn = c;
+    c.on("open", () => { status = "ok"; c.send({ t: "join", pid: me.pid, name: me.name || "", screen }); paint(); });
+    c.on("data", (m) => { if (m && m.t === "s") { S = m; recvAt = Date.now(); onState(); } else if (m && m.t === "full") { status = "full"; paint(); } });
+    c.on("close", () => { if (conn === c) { status = "lost"; paint(); retry(1500); } });
+    c.on("error", () => {});
+  }
+  function onState() {
+    if (S.q && S.q.i !== lastQ) { lastQ = S.q.i; picked = null; }
+    if (!S.q) { lastQ = -1; picked = null; }
+    paint();
+  }
+  function send(m) { try { if (conn && conn.open) conn.send(m); } catch { /* ignore */ } }
+  function meRow() { return S ? S.list.find((p) => p.id === me.pid) : null; }
+
+  function lb(list, n, hl) { return `<table class="lb">${list.slice(0, n).map((p, i) => `<tr class="${p.id === hl ? "me" : ""}"><td>${i + 1}</td><td>${esc(p.n)}</td><td>${p.s}${p.d ? ` <span class="gain">${p.d > 0 ? "+" : ""}${p.d}</span>` : ""}</td></tr>`).join("")}</table>`; }
+
+  function mainHtml() {
+    if (status === "full") return '<div class="msg">Өрөө дүүрсэн байна.</div>';
+    if (status === "noroom") return '<div class="msg">Өрөө олдсонгүй. Host нээлттэй эсэх, кодоо шалгана уу…<br>Автоматаар дахин оролдож байна.</div>';
+    if (status !== "ok" || !S) return `<div class="msg">${status === "lost" ? "Холбоо тасарлаа. Дахин холбогдож байна…" : "Холбогдож байна…"}</div>`;
+    if (screen) return screenHtml();
+    const mine = meRow();
+    if (S.phase === "q" && S.q) {
+      return `<div class="dim">Асуулт ${S.q.i + 1}/${S.q.n}</div><div class="meter"><i id="bar"></i></div><div class="q">${esc(S.q.text)}</div>` +
+        S.q.opts.map((o, i) => `<button class="opt ${picked === i ? "pick" : ""}" data-i="${i}" ${picked !== null ? "disabled" : ""}>${i + 1}. ${esc(o)}</button>`).join("") +
+        `<div class="dim" style="text-align:center">${picked !== null ? "Хариулт илгээгдлээ ✓ — бусдыг хүлээж байна…" : "<span id='secs'></span>"}</div>`;
+    }
+    if (S.phase === "rev" && S.q) {
+      const ok = picked === S.ans;
+      return `<div class="q">${esc(S.q.text)}</div>` + S.q.opts.map((o, i) => `<div class="opt ${i === S.ans ? "right" : picked === i ? "wrong" : ""}">${i + 1}. ${esc(o)}</div>`).join("") +
+        `<div class="big">${picked === null ? "Хариулаагүй" : ok ? "✅ Зөв " + (mine && mine.d ? "+" + mine.d : "") : "❌ Буруу"}</div>`;
+    }
+    if (S.phase === "buzz") {
+      const b = S.buzz, w = b.w ? S.list.find((p) => p.id === b.w) : null, iw = b.w === me.pid, blocked = b.f.includes(me.pid);
+      return `<button class="buz" id="buz" ${b.open && !blocked ? "" : "disabled"}>${b.open ? (blocked ? "Та алдсан" : "ДАР!") : w ? (iw ? "Та түрүүлсэн!" : esc(w.n) + " түрүүлэв") : "Хүлээнэ үү…"}</button>`;
+    }
+    if (S.phase === "board") return '<div class="big">🏆 Дүн</div>';
+    return '<div class="msg">Тоглоом эхлэхийг хүлээж байна…</div>';
+  }
+  function screenHtml() {
+    if (S.phase === "q" && S.q) {
+      return `<div class="dim">Асуулт ${S.q.i + 1}/${S.q.n}</div><div class="meter"><i id="bar"></i></div><div class="q">${esc(S.q.text)}</div>` + S.q.opts.map((o, i) => `<div class="opt">${i + 1}. ${esc(o)}</div>`).join("") + `<div class="dim" style="font-size:1.4rem">Хариулсан: ${S.list.filter((p) => p.a).length} / ${S.list.filter((p) => p.on).length}</div>`;
+    }
+    if (S.phase === "rev" && S.q) {
+      return `<div class="q">${esc(S.q.text)}</div>` + S.q.opts.map((o, i) => `<div class="opt ${i === S.ans ? "right" : ""}">${i + 1}. ${esc(o)} <span class="dim">· ${S.list.filter((p) => p.c === i).length}</span></div>`).join("") + lb(S.list, 5, "");
+    }
+    if (S.phase === "buzz") { const w = S.buzz.w ? S.list.find((p) => p.id === S.buzz.w) : null; return `<div class="big" style="font-size:clamp(2.4rem,8vw,8rem)">${S.buzz.open ? "🔔 BUZZER!" : w ? esc(w.n) : "…"}</div>` + lb(S.list, 5, ""); }
+    if (S.phase === "board") return `<h1 style="font-size:clamp(2rem,6vw,5rem);text-align:center">🏆 Leaderboard</h1>` + lb(S.list, 10, "");
+    return `<div style="text-align:center"><div class="lbl">Орох код</div><div class="code">${esc(S.code)}</div><div class="names">${S.list.filter((p) => p.on).map((p) => `<span>${esc(p.n)}</span>`).join("")}</div></div>`;
+  }
+  function paint(force) {
+    const st = $("#st"); if (st) { st.textContent = status === "ok" ? "Онлайн ✓" : status === "noroom" ? "Өрөө олдсонгүй" : status === "lost" ? "Тасарсан" : "Холбогдож байна…"; st.className = "pill " + (status === "ok" ? "ok" : status === "connecting" ? "" : "bad"); }
+    const mine = meRow();
+    const nsig = JSON.stringify([status, S && S.phase, S && S.q && S.q.i, picked, S && S.buzz, S && S.ans, mine && mine.d, screen ? S && S.list : null]);
+    if (force || nsig !== sig) { sig = nsig; const m = $("#main"); if (m) { m.innerHTML = mainHtml(); wire(); } }
+    const top = $("#top");
+    if (top && S && !screen) { const rank = S.list.findIndex((p) => p.id === me.pid) + 1; top.innerHTML = `<div class="bar"><b>Миний оноо: ${mine ? mine.s : 0}</b><span class="dim">${rank ? rank + "-р байр / " + S.list.length : ""}</span></div>` + lb(S.list, 6, me.pid); }
+  }
+  function wire() {
+    document.querySelectorAll(".opt[data-i]").forEach((b) => b.onclick = () => { if (picked !== null) return; picked = +b.dataset.i; send({ t: "ans", i: picked }); sig = ""; paint(); });
+    const bz = $("#buz"); if (bz) bz.onpointerdown = () => { send({ t: "buz" }); try { navigator.vibrate && navigator.vibrate(40); } catch { /* ignore */ } };
+  }
+  function tick() {
+    if (!S || S.phase !== "q" || !S.q) return;
+    const left = Math.max(0, S.q.ms - (Date.now() - recvAt));
+    const bar = $("#bar"); if (bar) bar.style.width = (left / (S.q.dur * 1000)) * 100 + "%";
+    const s = $("#secs"); if (s) s.textContent = Math.ceil(left / 1000) + " сек";
+  }
+}
+
+/* ===================================================== ЭХЛҮҮЛЭХ */
+if (params.has("host")) hostApp();
+else if (roomParam) guestApp(roomParam, isScreen);
+else landing();
+</script>
+</body>
+</html>
