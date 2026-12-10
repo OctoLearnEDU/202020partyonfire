@@ -70,7 +70,10 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
 const params = new URLSearchParams(location.search);
-const roomParam = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const cleanCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+const roomParam = cleanCode(params.get("r"));
+const pParam = String(params.get("p") || "").replace(/[^\w-]/g, "").slice(0, 32);
+function newPid() { const a = "abcdefghijkmnpqrstuvwxyz23456789"; const b = new Uint8Array(8); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join(""); }
 const isScreen = params.has("screen");
 const app = $("#app");
 async function keepAwake() { try { if (navigator.wakeLock) { await navigator.wakeLock.request("screen"); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); }); } } catch { /* ignore */ } }
@@ -101,12 +104,14 @@ function landing() {
   <div class="card"><b>Тоглогч</b><p class="sub">Host-оос авсан 5 үсэгтэй кодоо бичнэ үү.</p>
   <div class="row"><input id="rc" maxlength="5" placeholder="Жишээ: K7M2Q" autocapitalize="characters" autocomplete="off"><button class="main" id="go">Орох</button></div></div>
   <div class="card"><b>Host</b><p class="sub">Тоглоомыг удирдах хүн (энэ төхөөрөмж тоглоомын сервер болно).</p>
-  <button class="main" id="host">${saved ? "Үргэлжлүүлэх (код " + esc(saved.code) + ")" : "Шинэ өрөө нээх"}</button>
+  <div class="row"><label style="width:100%"><span class="lbl">Өрөөний код (өөрөө сонгоно, жишээ: 2020)</span><input id="hc" maxlength="12" value="${saved ? esc(saved.code) : ""}" placeholder="Хоосон бол санамсаргүй код" autocomplete="off"></label></div>
+  <button class="main" id="host">${saved ? "Үргэлжлүүлэх" : "Өрөө нээх"}</button>
   ${saved ? '<button id="fresh" style="margin-left:8px">Шинээр эхлэх</button>' : ""}</div></div>`;
-  $("#go").onclick = () => { const c = $("#rc").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (c.length >= 4) location.search = "?r=" + c; };
+  $("#go").onclick = () => { const c = cleanCode($("#rc").value); if (c.length >= 3) location.search = "?r=" + c; };
   $("#rc").onkeydown = (e) => { if (e.key === "Enter") $("#go").click(); };
-  $("#host").onclick = () => { location.search = "?host=1"; };
-  const f = $("#fresh"); if (f) f.onclick = () => { if (confirm("Хуучин өрөө, тоглогчид, оноо устна. Үргэлжлүүлэх үү?")) { localStorage.removeItem("host"); location.search = "?host=1"; } };
+  const setCode = () => { const c = cleanCode($("#hc").value); if (c.length >= 3) { const h = store.get("host", {}) || {}; h.code = c; store.set("host", h); } };
+  $("#host").onclick = () => { setCode(); location.search = "?host=1"; };
+  const f = $("#fresh"); if (f) f.onclick = () => { if (confirm("Хуучин өрөө, тоглогчид, оноо устна. Үргэлжлүүлэх үү?")) { localStorage.removeItem("host"); setCode(); location.search = "?host=1"; } };
 }
 
 /* ===================================================== HOST */
@@ -137,9 +142,15 @@ function hostApp() {
     <div class="card"><b>Дүн</b><table class="lb" id="lbt"></table></div>
   </section>
 
-  <section id="t-ppl" hidden><div class="card"><div class="lbl" id="pc"></div><table class="lb" id="pl"></table></div></section>
+  <section id="t-ppl" hidden>
+    <div class="card"><b>Зочдын хувийн линк</b><p class="sub">Нэг мөрөнд нэг нэр бичээд "Нэмэх" дарна. Зочин бүрт өөрийнх нь линкийг илгээнэ: нэр бичих шаардлагагүй, шууд орно.</p>
+      <textarea id="gn" style="min-height:110px" placeholder="Бат&#10;Дорж&#10;Сараа"></textarea>
+      <div class="row"><button class="main" id="gadd">Нэмэх</button><button id="gall">Бүх линкийг хуулах</button><span id="ginfo" class="dim"></span></div></div>
+    <div class="card"><div class="lbl" id="pc"></div><table class="lb" id="pl"></table></div></section>
 
   <section id="t-set" hidden>
+    <div class="card"><b>Өрөөний код</b><p class="sub">Код солиход өмнөх линкүүд ажиллахаа больж, шинэ линк гарна.</p>
+      <div class="row"><input id="rcode" maxlength="12" style="max-width:200px" autocomplete="off"><button id="rcsave">Солих</button></div></div>
     <div class="card"><b>Асуултууд</b><p class="sub">Мөр бүр: <code>Асуулт | хариулт1 | хариулт2 | … | зөв хариултын дугаар</code></p>
       <textarea id="qt" spellcheck="false"></textarea>
       <div class="row"><button class="main" id="qsave">Хадгалах</button><span id="qinfo" class="dim"></span></div></div>
@@ -149,7 +160,23 @@ function hostApp() {
       <div class="row"><button id="psave">Хадгалах</button></div></div>
     <div class="card"><b>Шинэчлэх</b><div class="row"><button class="bad" id="rs">Бүх оноог 0 болгох</button><button class="bad" id="rp">Бүх тоглогчийг хасах</button></div></div>
   </section></div>`;
-  $("#qt").value = H.qsText; $("#dur").value = H.dur; $("#right").value = H.right; $("#wrong").value = H.wrong;
+  $("#qt").value = H.qsText; $("#dur").value = H.dur; $("#right").value = H.right; $("#wrong").value = H.wrong; $("#rcode").value = H.code;
+  const plink = (id) => link + "&p=" + encodeURIComponent(id);
+  const copyText = async (t, btn, done) => { try { await navigator.clipboard.writeText(t); if (btn) { const o = btn.textContent; btn.textContent = done || "Хуулсан ✓"; setTimeout(() => { btn.textContent = o; }, 1500); } } catch { prompt("Хуулна уу:", t); } };
+  $("#rcsave").onclick = () => {
+    const c = cleanCode($("#rcode").value);
+    if (c.length < 3) { alert("Код дор хаяж 3 тэмдэгт (үсэг, тоо) байна."); return; }
+    if (c === H.code) return;
+    if (!confirm(`Өрөөний кодыг ${c} болгох уу? Өмнө илгээсэн линкүүд ажиллахгүй болно.`)) return;
+    H.code = c; save(); location.reload();
+  };
+  $("#gadd").onclick = () => {
+    const names = $("#gn").value.split(/\r?\n/).map((s) => s.trim().slice(0, 24)).filter(Boolean);
+    const have = new Set(Object.values(H.players).map((p) => p.name));
+    let n = 0; for (const name of names) { if (have.has(name)) continue; have.add(name); H.players[newPid()] = { name, score: 0 }; n++; }
+    $("#gn").value = ""; $("#ginfo").textContent = `✓ ${n} зочин нэмэгдлээ`; save(); broadcast(); renderHost();
+  };
+  $("#gall").onclick = (e) => copyText(Object.entries(H.players).map(([id, p]) => `${p.name}: ${plink(id)}`).join("\n"), e.currentTarget);
   try { new QRCode($("#qr"), { text: link, width: 132, height: 132, correctLevel: QRCode.CorrectLevel.M }); } catch { /* ignore */ }
   document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
@@ -194,10 +221,11 @@ function hostApp() {
     $("#lbt").innerHTML = lbHtml(m.list) || '<tr><td class="dim">Тоглогч алга</td></tr>';
     const on = Object.keys(conns).length;
     $("#pc").textContent = `${Object.keys(H.players).length} тоглогч · ${on} онлайн`;
-    $("#pl").innerHTML = m.list.map((p) => `<tr><td>${esc(p.n)}${p.on ? "" : ' <span class="dim">(offline)</span>'}</td><td>${p.s}</td><td style="text-align:right;white-space:nowrap"><button data-a="${esc(p.id)}" data-d="-10">−10</button> <button data-a="${esc(p.id)}" data-d="10">+10</button> <button data-a="${esc(p.id)}" data-d="50">+50</button> <button class="bad" data-x="${esc(p.id)}">✕</button></td></tr>`).join("") || '<tr><td class="dim">Тоглогч алга</td></tr>';
+    $("#pl").innerHTML = m.list.map((p) => `<tr><td>${esc(p.n)}${p.on ? ' <span class="gain">● онлайн</span>' : ' <span class="dim">(offline)</span>'}<div class="dim" style="font-size:.72rem;word-break:break-all">${esc(plink(p.id))}</div></td><td>${p.s}</td><td style="text-align:right;white-space:nowrap"><button data-l="${esc(p.id)}">🔗 Хуулах</button> <button data-a="${esc(p.id)}" data-d="-10">−10</button> <button data-a="${esc(p.id)}" data-d="10">+10</button> <button data-a="${esc(p.id)}" data-d="50">+50</button> <button class="bad" data-x="${esc(p.id)}">✕</button></td></tr>`).join("") || '<tr><td class="dim">Тоглогч алга</td></tr>';
   }
   $("#pl").onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.l) { copyText(plink(b.dataset.l), b); return; }
     if (b.dataset.a) { const p = H.players[b.dataset.a]; if (p) { p.score += parseInt(b.dataset.d, 10); } }
     if (b.dataset.x && confirm("Энэ тоглогчийг хасах уу?")) { try { conns[b.dataset.x] && conns[b.dataset.x].close(); } catch { /* ignore */ } delete conns[b.dataset.x]; delete H.players[b.dataset.x]; }
     save(); broadcast(); renderHost();
@@ -238,9 +266,10 @@ function hostApp() {
       if (m.t === "join") {
         if (m.screen) { isScreenConn = true; screens.add(c); try { c.send(pub()); } catch { /* ignore */ } return; }
         const id = String(m.pid || "").slice(0, 32).replace(/[^\w-]/g, ""); const name = String(m.name || "").trim().slice(0, 24);
-        if (!id || !name) return;
+        if (!id) return;
+        if (!H.players[id] && !name) { try { c.send({ t: "who" }); } catch { /* ignore */ } return; } // unknown link: ask the guest for a name
         if (!H.players[id] && Object.keys(H.players).length >= 60) { try { c.send({ t: "full" }); } catch { /* ignore */ } return; }
-        pid = id; if (!H.players[id]) H.players[id] = { name, score: 0 }; else H.players[id].name = name;
+        pid = id; if (!H.players[id]) H.players[id] = { name, score: 0 }; // a known guest keeps the name the host gave
         if (conns[id] && conns[id] !== c) { try { conns[id].close(); } catch { /* ignore */ } }
         conns[id] = c; save(); broadcast(); renderHost(); return;
       }
@@ -272,22 +301,23 @@ function guestApp(room, screen) {
   if (screen) keepAwake();
   const key = "pl-" + room;
   let me = store.get(key, null) || {};
-  if (!me.pid) { me.pid = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()).replace(/[^\w-]/g, "").slice(0, 24); store.set(key, me); }
+  if (!screen && pParam && me.pid !== pParam) { me = { pid: pParam, name: "" }; store.set(key, me); } // personal link from the host
+  if (!me.pid) { me.pid = newPid() + newPid(); store.set(key, me); }
   let S = null, conn = null, peer = null, status = "connecting", picked = null, lastQ = -1, recvAt = 0, rt = null, sig = "";
 
-  if (!screen && !me.name) {
+  function askName(after) {
     app.innerHTML = `<div class="wrap"><h1>Өрөө ${esc(room)}</h1><p class="sub">Нэрээ бичнэ үү (бусад хүмүүст харагдана).</p>
     <div class="row"><input id="nm" maxlength="24" placeholder="Таны нэр" autocomplete="off"><button class="main" id="ok">Орох</button></div></div>`;
-    const go = () => { const v = $("#nm").value.trim(); if (!v) return; me.name = v; store.set(key, me); start(); };
+    const go = () => { const v = $("#nm").value.trim().slice(0, 24); if (!v) return; me.name = v; store.set(key, me); after(); };
     $("#ok").onclick = go; $("#nm").onkeydown = (e) => { if (e.key === "Enter") go(); };
-    return;
   }
+  function buildUi() {
+    app.innerHTML = screen ? '<div id="main" class="scr"></div>' : `<div class="wrap"><div class="bar"><b id="who">${esc(me.name || "…")}</b><span id="st" class="pill">…</span></div><div id="main"></div><div class="card" id="top"></div></div>`;
+    sig = "";
+  }
+  function start() { buildUi(); makePeer(); setInterval(tick, 200); paint(true); }
+  if (!screen && !me.name && !pParam) { askName(start); return; }
   start();
-
-  function start() {
-    app.innerHTML = screen ? '<div id="main" class="scr"></div>' : `<div class="wrap"><div class="bar"><b>${esc(me.name)}</b><span id="st" class="pill">…</span></div><div id="main"></div><div class="card" id="top"></div></div>`;
-    makePeer(); setInterval(tick, 200); paint(true);
-  }
   function makePeer() {
     peer = new Peer();
     peer.on("open", connect);
@@ -302,7 +332,11 @@ function guestApp(room, screen) {
     status = "connecting"; paint();
     const c = peer.connect(PREFIX + room, { reliable: true }); conn = c;
     c.on("open", () => { status = "ok"; c.send({ t: "join", pid: me.pid, name: me.name || "", screen }); paint(); });
-    c.on("data", (m) => { if (m && m.t === "s") { S = m; recvAt = Date.now(); onState(); } else if (m && m.t === "full") { status = "full"; paint(); } });
+    c.on("data", (m) => {
+      if (m && m.t === "s") { S = m; recvAt = Date.now(); onState(); }
+      else if (m && m.t === "full") { status = "full"; paint(); }
+      else if (m && m.t === "who") askName(() => { buildUi(); send({ t: "join", pid: me.pid, name: me.name, screen }); paint(true); });
+    });
     c.on("close", () => { if (conn === c) { status = "lost"; paint(); retry(1500); } });
     c.on("error", () => {});
   }
@@ -318,7 +352,7 @@ function guestApp(room, screen) {
 
   function mainHtml() {
     if (status === "full") return '<div class="msg">Өрөө дүүрсэн байна.</div>';
-    if (status === "noroom") return '<div class="msg">Өрөө олдсонгүй. Host нээлттэй эсэх, кодоо шалгана уу…<br>Автоматаар дахин оролдож байна.</div>';
+    if (status === "noroom") return `<div class="msg">Host "${esc(room)}" өрөөг хараахан нээгээгүй байна.<br>Host нээмэгц автоматаар холбогдоно, хуудсыг хаалгүй хүлээнэ үү.</div>`;
     if (status !== "ok" || !S) return `<div class="msg">${status === "lost" ? "Холбоо тасарлаа. Дахин холбогдож байна…" : "Холбогдож байна…"}</div>`;
     if (screen) return screenHtml();
     const mine = meRow();
@@ -351,8 +385,9 @@ function guestApp(room, screen) {
     return `<div style="text-align:center"><div class="lbl">Орох код</div><div class="code">${esc(S.code)}</div><div class="names">${S.list.filter((p) => p.on).map((p) => `<span>${esc(p.n)}</span>`).join("")}</div></div>`;
   }
   function paint(force) {
-    const st = $("#st"); if (st) { st.textContent = status === "ok" ? "Онлайн ✓" : status === "noroom" ? "Өрөө олдсонгүй" : status === "lost" ? "Тасарсан" : "Холбогдож байна…"; st.className = "pill " + (status === "ok" ? "ok" : status === "connecting" ? "" : "bad"); }
+    const st = $("#st"); if (st) { st.textContent = status === "ok" ? "Онлайн ✓" : status === "noroom" ? "Host хүлээж байна" : status === "lost" ? "Тасарсан" : "Холбогдож байна…"; st.className = "pill " + (status === "ok" ? "ok" : status === "connecting" || status === "noroom" ? "" : "bad"); }
     const mine = meRow();
+    const who = $("#who"); if (who && mine && who.textContent !== mine.n) who.textContent = mine.n;
     const nsig = JSON.stringify([status, S && S.phase, S && S.q && S.q.i, picked, S && S.buzz, S && S.ans, mine && mine.d, screen ? S && S.list : null]);
     if (force || nsig !== sig) { sig = nsig; const m = $("#main"); if (m) { m.innerHTML = mainHtml(); wire(); } }
     const top = $("#top");
